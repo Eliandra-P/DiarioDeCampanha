@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>Diário de Campanha</title>
+  <link rel="manifest" href="manifest.json">
+  <style>
+    body {
+      font-family: 'Georgia', serif;
+      background-color: #2b2118;
+      color: #f0e6d2;
+      padding: 20px;
+      max-width: 500px;
+      margin: 0 auto;
+      padding-bottom: 80px;
+    }
+    h2 { 
+      text-align: center; 
+      color: #d4af37; 
+      text-shadow: 2px 2px 4px #000; 
+      font-variant: small-caps; 
+      letter-spacing: 2px; 
+    }
+    .card {
+      background: #f4ecd8;
+      color: #3e2723;
+      padding: 20px;
+      border-radius: 8px;
+      border: 4px double #8d6e63;
+      box-shadow: 0 6px 12px rgba(0,0,0,0.5);
+      margin-bottom: 20px;
+    }
+    .section-title { 
+      font-weight: bold; 
+      margin-bottom: 10px; 
+      font-variant: small-caps; 
+      color: #5d4037; 
+      border-bottom: 1px solid #bcaaa4; 
+      padding-bottom: 5px; 
+      margin-top: 15px;
+    }
+    .mood-selector, .toggles { 
+      display: flex; gap: 10px; justify-content: center; margin-bottom: 20px; 
+    }
+    .mood-btn { 
+      display: flex; flex-direction: column; align-items: center; gap: 4px;
+      flex: 1; min-width: 0; border: none; background: none; opacity: 0.45; 
+      transition: 0.2s; padding: 5px 0; cursor: pointer; filter: grayscale(50%);
+      font-family: 'Georgia', serif; color: #3e2723;
+    }
+    .mood-btn .mood-icon { font-size: 28px; line-height: 1; }
+    .mood-btn .mood-label { font-size: 10.5px; font-weight: bold; font-variant: small-caps; }
+    .mood-btn.active { 
+      opacity: 1; transform: scale(1.12) translateY(-4px); 
+      filter: grayscale(0%);
+    }
+    .mood-selector { gap: 4px; }
+    .toggle-btn {
+      flex: 1; padding: 12px; border: 2px solid #8d6e63; border-radius: 6px;
+      font-weight: bold; font-family: 'Georgia', serif; transition: 0.3s; cursor: pointer;
+      color: #3e2723; background-color: #e7dac3;
+    }
+    .toggle-btn.active-exercise { background: #c5e1a5; border-color: #33691e; color: #1b5e20; }
+    .toggle-btn.active-meds { background: #ce93d8; border-color: #4a148c; color: #311b92; }
+    
+    .exercise-details { 
+      display: none; margin-bottom: 15px; background: #e7dac3; 
+      padding: 15px; border-radius: 6px; border: 1px dashed #8d6e63; 
+    }
+    .exercise-details.show { display: block; animation: fadeIn 0.3s ease-in-out; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
+    
+    .input-group { margin-bottom: 10px; }
+    .input-group label { display: block; font-size: 0.9em; margin-bottom: 5px; font-weight: bold; }
+    
+    input[type="text"], input[type="number"], textarea {
+      width: 100%; box-sizing: border-box; padding: 10px; border-radius: 6px;
+      border: 1px solid #a1887f; background: #faf8f5; font-family: 'Georgia', serif;
+    }
+    textarea { height: 70px; margin-bottom: 15px; resize: vertical; }
+    #dream-log { height: 120px; background: #fdfaf6; border: 1px solid #9575cd; }
+    
+    .btn-action {
+      width: 100%; padding: 15px; border: none; border-radius: 6px; font-size: 16px; 
+      font-weight: bold; font-family: 'Georgia', serif; margin-bottom: 10px; cursor: pointer; 
+      font-variant: small-caps; letter-spacing: 1px; transition: 0.2s;
+    }
+    .save { background: #5d4037; color: #f4ecd8; border: 2px solid #3e2723; }
+    .save:hover { background: #3e2723; }
+    .export { background: #388e3c; color: white; border: 2px solid #1b5e20; }
+    .export:hover { background: #2e7d32; }
+    
+    .history-item {
+      background: #f4ecd8; color: #3e2723; padding: 15px; border-radius: 6px;
+      margin-bottom: 15px; border: 2px solid #8d6e63; border-left: 6px solid #8d6e63; 
+    }
+    .history-date { 
+      font-size: 0.85em; color: #5d4037; margin-bottom: 8px; font-style: italic; 
+      border-bottom: 1px dashed #bcaaa4; padding-bottom: 5px; 
+    }
+    .history-stats { font-size: 0.95em; margin-bottom: 8px; line-height: 1.5; }
+    .history-text { font-size: 0.9em; background: #e7dac3; padding: 10px; border-radius: 4px; margin-top: 8px; border-left: 3px solid #5d4037; }
+    .history-dream { background: #ede7f6; border-left-color: #7e57c2; }
+
+    .avatar-container {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      z-index: 1000;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .speech-bubble {
+      background: #f4ecd8;
+      color: #3e2723;
+      border: 2px solid #8d6e63;
+      padding: 10px 12px;
+      border-radius: 12px 12px 0 12px;
+      font-size: 0.9em;
+      font-family: 'Georgia', serif;
+      font-weight: bold;
+      margin-bottom: 10px;
+      max-width: 180px;
+      text-align: center;
+      opacity: 0;
+      transform: translateY(10px);
+      transition: 0.3s;
+      pointer-events: none;
+      box-shadow: 0 4px 8px rgba(0,0,0,0.4);
+    }
+    .speech-bubble.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    .avatar {
+      font-size: 55px;
+      cursor: pointer;
+      user-select: none;
+      transition: transform 0.1s;
+      filter: drop-shadow(0 4px 4px rgba(0,0,0,0.5));
+      animation: float 3s ease-in-out infinite;
+    }
+    .avatar:active { transform: scale(0.85); animation: none; }
+    @keyframes float {
+      0% { transform: translateY(0px); }
+      50% { transform: translateY(-8px); }
+      100% { transform: translateY(0px); }
+    }
+  </style>
+</head>
+<body>
+
+  <h2>Diário de Campanha</h2>
+  
+  <div class="card">
+    <div class="section-title">Moral da Aventureira</div>
+    <div class="mood-selector">
+      <button class="mood-btn" onclick="setMood('Derrotada 💀', this)" title="Derrotada"><span class="mood-icon">💀</span><span class="mood-label">Derrotada</span></button>
+      <button class="mood-btn" onclick="setMood('Exausta 🛡️', this)" title="Exausta"><span class="mood-icon">🛡️</span><span class="mood-label">Exausta</span></button>
+      <button class="mood-btn" onclick="setMood('Neutra 🎲', this)" title="Neutra"><span class="mood-icon">🎲</span><span class="mood-label">Neutra</span></button>
+      <button class="mood-btn" onclick="setMood('Firme ⚔️', this)" title="Firme"><span class="mood-icon">⚔️</span><span class="mood-label">Firme</span></button>
+      <button class="mood-btn" onclick="setMood('Heroica 👑', this)" title="Heroica"><span class="mood-icon">👑</span><span class="mood-label">Heroica</span></button>
+    </div>
+
+    <div class="toggles">
+      <button class="toggle-btn" id="btn-exercise" onclick="toggle('exercise')">⚔️ Treinamento</button>
+      <button class="toggle-btn" id="btn-meds" onclick="toggle('meds')">🧪 Poção Diária</button>
+    </div>
+
+    <div class="exercise-details" id="exercise-panel">
+      <div class="input-group">
+        <label for="ex-type">Classe de Treinamento (Tipo):</label>
+        <input type="text" id="ex-type" list="exercise-suggestions" placeholder="Comece a digitar...">
+        <datalist id="exercise-suggestions">
+          <option value="Artes Marciais"></option>
+          <option value="Patinação"></option>
+          <option value="Caminhada"></option>
+          <option value="Musculação"></option>
+          <option value="Corrida"></option>
+          <option value="Ciclismo"></option>
+          <option value="Yoga"></option>
+        </datalist>
+      </div>
+      <div class="input-group">
+        <label for="ex-duration">Duração (Minutos):</label>
+        <input type="number" id="ex-duration" placeholder="Ex: 45">
+      </div>
+    </div>
+
+    <div class="section-title">Visões do Descanso Longo</div>
+    <textarea id="dream-log" placeholder="Quais crônicas, enredos épicos ou sistemas arcanos sua personagem presenciou durante o sono?"></textarea>
+
+    <div class="section-title">Registros do Pergaminho</div>
+    <textarea id="notes" placeholder="Feitos heroicos (O que fiz de diferente hoje?)"></textarea>
+    <textarea id="random-comments" placeholder="Sussurros da Taverna (Comentários aleatórios)"></textarea>
+    
+    <button class="btn-action save" onclick="saveEntry()">Gravar no Pergaminho</button>
+    <button class="btn-action export" onclick="exportCSV()">📜 Exportar Tabela Excel (CSV)</button>
+  </div>
+
+  <div id="history"></div>
+
+  <div class="avatar-container">
+    <div class="speech-bubble" id="speech-bubble"></div>
+    <div class="avatar" id="avatar" onclick="interactWithAvatar()">🐉</div>
+  </div>
+
+  <script>
+    let currentMood = '';
+    let didExercise = false;
+    let tookMeds = false;
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('sw.js').catch(() => {});
+    }
+
+    let bubbleTimeout;
+    const randomPhrases = [
+      "Ei, isso faz cócegas!",
+      "Dimi está de olho nos seus atributos...",
+      "Que os deuses rolem um 20 natural para você!",
+      "A taverna está agitada hoje...",
+      "Guarde sua magia para os inimigos!",
+      "Você acha que encontraremos goblins hoje?",
+      "Cuidado com minhas escamas!"
+    ];
+
+    function interactWithAvatar() {
+      const bubble = document.getElementById('speech-bubble');
+      const now = Date.now();
+      const lastReminder = localStorage.getItem('lastAvatarReminder') || 0;
+      const thirtyMinutes = 30 * 60 * 1000; 
+      
+      let message = "";
+
+      if (now - lastReminder >= thirtyMinutes) {
+        message = "Mestre, não esqueça de registrar seus feitos e visões de hoje no pergaminho!";
+        localStorage.setItem('lastAvatarReminder', now);
+      } else {
+        message = randomPhrases[Math.floor(Math.random() * randomPhrases.length)];
+      }
+
+      bubble.textContent = message;
+      bubble.classList.add('show');
+
+      clearTimeout(bubbleTimeout);
+      bubbleTimeout = setTimeout(() => {
+        bubble.classList.remove('show');
+      }, 4000);
+    }
+
+    function setMood(mood, btnElement) {
+      currentMood = mood;
+      document.querySelectorAll('.mood-btn').forEach(btn => btn.classList.remove('active'));
+      btnElement.classList.add('active');
+    }
+
+    function toggle(type) {
+      if (type === 'exercise') {
+        didExercise = !didExercise;
+        document.getElementById('btn-exercise').classList.toggle('active-exercise', didExercise);
+        document.getElementById('exercise-panel').classList.toggle('show', didExercise);
+      } else {
+        tookMeds = !tookMeds;
+        document.getElementById('btn-meds').classList.toggle('active-meds', tookMeds);
+      }
+    }
+
+    function saveEntry() {
+      if (!currentMood) return alert("Mestre, selecione sua Moral (Humor) antes de gravar!");
+      
+      const entry = {
+        date: new Date().toLocaleString('pt-BR'),
+        mood: currentMood,
+        exercise: didExercise,
+        exerciseType: didExercise ? document.getElementById('ex-type').value : '',
+        exerciseDuration: didExercise ? document.getElementById('ex-duration').value : '',
+        meds: tookMeds,
+        dreamLog: document.getElementById('dream-log').value,
+        notes: document.getElementById('notes').value,
+        randomComments: document.getElementById('random-comments').value
+      };
+
+      const history = JSON.parse(localStorage.getItem('diarioCampanha')) || [];
+      history.unshift(entry);
+      localStorage.setItem('diarioCampanha', JSON.stringify(history));
+      
+      currentMood = '';
+      document.querySelectorAll('.mood-btn').forEach(btn => btn.classList.remove('active'));
+      didExercise = tookMeds = false;
+      document.getElementById('btn-exercise').classList.remove('active-exercise');
+      document.getElementById('btn-meds').classList.remove('active-meds');
+      document.getElementById('exercise-panel').classList.remove('show');
+      document.getElementById('ex-type').value = '';
+      document.getElementById('ex-duration').value = '';
+      document.getElementById('dream-log').value = '';
+      document.getElementById('notes').value = '';
+      document.getElementById('random-comments').value = '';
+      
+      loadHistory();
+      alert("Aventura registrada com sucesso no Pergaminho!");
+    }
+
+    function exportCSV() {
+      const history = JSON.parse(localStorage.getItem('diarioCampanha')) || [];
+      if (history.length === 0) {
+        alert("O pergaminho está vazio!");
+        return;
+      }
+      
+      let csvContent = "Data;Moral;Treinamento;Tipo de Treino;Duracao (min);Pocao;Visoes do Descanso Longo (Sonhos);Feitos Heroicos;Sussurros da Taverna\n";
+      
+      history.forEach(row => {
+        const date = row.date;
+        const mood = row.mood;
+        const ex = row.exercise ? "Sim" : "Nao";
+        const exType = row.exerciseType || "";
+        const exDur = row.exerciseDuration || "";
+        const meds = row.meds ? "Sim" : "Nao";
+        
+        const dreams = `"${(row.dreamLog || "").replace(/"/g, '""')}"`;
+        const notes = `"${(row.notes || "").replace(/"/g, '""')}"`;
+        const random = `"${(row.randomComments || "").replace(/"/g, '""')}"`;
+        
+        csvContent += `${date};${mood};${ex};${exType};${exDur};${meds};${dreams};${notes};${random}\n`;
+      });
+      
+      if (window.Android) { Android.saveCsv("Registros_Diario_Campanha.csv", csvContent); return; }
+      const blob = new Blob([new Uint8Array([0xEF, 0xBB, 0xBF]), csvContent], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.setAttribute("href", url);
+      link.setAttribute("download", "Registros_Diario_Campanha.csv");
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
+
+    function loadHistory() {
+      const history = JSON.parse(localStorage.getItem('diarioCampanha')) || [];
+      document.getElementById('history').innerHTML = history.map(item => `
+        <div class="history-item">
+          <div class="history-date">📅 Data da Sessão: ${item.date}</div>
+          <div class="history-stats">
+            <strong>Moral:</strong> ${item.mood} <br>
+            <strong>Poção:</strong> ${item.meds ? 'Tomada 🧪' : 'Esquecida ❌'} <br>
+            <strong>Treinamento:</strong> ${item.exercise ? `Sim ⚔️ (${item.exerciseType || 'Sem tipo'}, ${item.exerciseDuration || '?'} min)` : 'Descanso 🏕️'}
+          </div>
+          ${item.dreamLog ? `<div class="history-text history-dream"><strong>Visões Místicas (Sonhos):</strong> <em>${item.dreamLog}</em></div>` : ''}
+          ${item.notes ? `<div class="history-text"><strong>Feitos:</strong> <em>${item.notes}</em></div>` : ''}
+          ${item.randomComments ? `<div class="history-text"><strong>Sussurros:</strong> <em>${item.randomComments}</em></div>` : ''}
+        </div>
+      `).join('');
+    }
+
+    loadHistory();
+  </script>
+</body>
+</html>

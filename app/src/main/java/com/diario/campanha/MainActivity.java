@@ -40,6 +40,7 @@ public class MainActivity extends Activity {
       }
     });
     web.addJavascriptInterface(new Object() {
+      @JavascriptInterface public void setName(String n) { getSharedPreferences("d", 0).edit().putString("nome", n).apply(); }
       @JavascriptInterface public void saveCsv(String name, String text) {
         try {
           ContentValues cv = new ContentValues();
@@ -62,11 +63,12 @@ public class MainActivity extends Activity {
       requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1);
   }
 
-  @Override protected void onPause() { visible = false; super.onPause(); }
+  @Override protected void onPause() { visible = false; if (DragonService.inst != null) DragonService.inst.h.post(DragonService.inst.chk); super.onPause(); }
 
   @Override protected void onResume() {
     super.onResume();
     visible = true;
+    if (DragonService.inst != null) DragonService.inst.h.post(DragonService.inst.chk);
     if (Settings.canDrawOverlays(this)) {
       startForegroundService(new Intent(this, DragonService.class));
       AppOpsManager ao = (AppOpsManager) getSystemService(APP_OPS_SERVICE);

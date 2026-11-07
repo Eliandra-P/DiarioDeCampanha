@@ -18,7 +18,9 @@ import android.os.IBinder;
 import android.os.Looper;
 import android.app.usage.UsageEvents;
 import android.app.usage.UsageStatsManager;
+import android.os.PowerManager;
 import android.view.Gravity;
+import android.view.View;
 import android.view.MotionEvent;
 import android.webkit.WebView;
 import android.view.WindowManager;
@@ -29,7 +31,6 @@ import java.util.Random;
 public class DragonService extends Service {
   WindowManager wm;
   WebView dragon;
-  boolean sleeping;
   int gen;
   String cur;
   long since = System.currentTimeMillis();
@@ -52,15 +53,15 @@ public class DragonService extends Service {
 
   void goForeground() {
     NotificationManager nm = getSystemService(NotificationManager.class);
-    nm.createNotificationChannel(new NotificationChannel("dragao", "Dragão Dimi", NotificationManager.IMPORTANCE_MIN));
+    nm.createNotificationChannel(new NotificationChannel("dragao", "Tip", NotificationManager.IMPORTANCE_MIN));
     PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
     PendingIntent stop = PendingIntent.getService(this, 1, new Intent(this, DragonService.class).setAction("STOP"), PendingIntent.FLAG_IMMUTABLE);
     Notification n = new Notification.Builder(this, "dragao")
       .setSmallIcon(android.R.drawable.ic_menu_info_details)
-      .setContentTitle("Dimi está de guarda")
+      .setContentTitle("Tip está de guarda")
       .setContentText("Toque para abrir o diário")
       .setContentIntent(open)
-      .addAction(new Notification.Action.Builder(0, "Dispensar dragão", stop).build())
+      .addAction(new Notification.Action.Builder(0, "Dispensar o Tip", stop).build())
       .build();
     if (Build.VERSION.SDK_INT >= 34) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
     else startForeground(1, n);
@@ -71,7 +72,6 @@ public class DragonService extends Service {
   void js(String c) { if (dragon != null) dragon.evaluateJavascript(c, null); }
 
   boolean fg() {
-    if (MainActivity.visible) return true;
     try {
       UsageStatsManager u = (UsageStatsManager) getSystemService(USAGE_STATS_SERVICE);
       long n = System.currentTimeMillis();
@@ -87,11 +87,20 @@ public class DragonService extends Service {
     return cur != null && BR.contains(cur);
   }
 
+  static DragonService inst;
+  static final int HIDE = 0, ROAM = 1, CORNER = 2;
+  int mode = ROAM, bigW;
+  long onSince, lastSay;
+  final Runnable chk = () -> check();
+
+  int mode() { return MainActivity.visible ? HIDE : (fg() ? CORNER : ROAM); }
+
   void spawn() {
     dens = getResources().getDisplayMetrics().density;
     sw = getResources().getDisplayMetrics().widthPixels;
     sh = getResources().getDisplayMetrics().heightPixels;
-    size = (int) (120 * dens);
+    size = (int) (100 * dens);
+    bigW = (int) (220 * dens);
     wm = (WindowManager) getSystemService(WINDOW_SERVICE);
     dragon = new WebView(this);
     dragon.getSettings().setJavaScriptEnabled(true);
@@ -102,7 +111,7 @@ public class DragonService extends Service {
       if (ev.getAction() == MotionEvent.ACTION_UP) startActivity(new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
       return true;
     });
-    lp = new WindowManager.LayoutParams(size, (int) (90 * dens),
+    lp = new WindowManager.LayoutParams(size, size,
       WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
       WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
       PixelFormat.TRANSLUCENT);
@@ -110,12 +119,13 @@ public class DragonService extends Service {
     lp.x = sw / 2;
     lp.y = sh / 2;
     wm.addView(dragon, lp);
-    sleeping = fg();
+    inst = this;
+    mode = mode();
     apply();
     h.postDelayed(tick, 1000);
   }
 
-  void go(int x1, int y1, long dur, Runnable end) {
+  void go(int x1, int y1, long dur, int arc, Runnable end) {
     if (anim != null) { anim.removeAllListeners(); anim.cancel(); }
     final int x0 = lp.x, y0 = lp.y;
     js("D.dir=" + (x1 < x0 ? -1 : 1));
@@ -125,7 +135,7 @@ public class DragonService extends Service {
     anim.addUpdateListener(a -> {
       float t = (float) a.getAnimatedValue();
       lp.x = (int) (x0 + (x1 - x0) * t);
-      lp.y = (int) (y0 + (y1 - y0) * t);
+      lp.y = (int) (y0 + (y1 - y0) * t - arc * 4 * t * (1 - t));
       if (running) wm.updateViewLayout(dragon, lp);
     });
     anim.addListener(new AnimatorListenerAdapter() {
@@ -134,30 +144,63 @@ public class DragonService extends Service {
     anim.start();
   }
 
-  void fly(int g) {
-    if (!running || sleeping || g != gen) return;
-    go(rnd.nextInt(Math.max(1, sw - size)), (int) (sh * 0.1) + rnd.nextInt((int) (sh * 0.7)), 3500 + rnd.nextInt(4000),
-      () -> h.postDelayed(() -> fly(g), 300 + rnd.nextInt(1500)));
+  void roam(int g) {
+    if (!running || mode != ROAM || g != gen) return;
+    Runnable next = () -> h.postDelayed(() -> roam(g), 200);
+    int b = rnd.nextInt(3);
+    int tx = rnd.nextInt(Math.max(1, sw - bigW)), ty = (int) (sh * 0.08) + rnd.nextInt((int) (sh * 0.7));
+    if (b == 0) { js("D.pose='float'"); go(tx, ty, 5000 + rnd.nextInt(3000), 0, next); }
+    else if (b == 1) { js("D.pose='jump'"); hop(g, 3 + rnd.nextInt(4), next); }
+    else { js("D.pose='sharp'"); h.postDelayed(next, 5000 + rnd.nextInt(3000)); }
+  }
+
+  void hop(int g, int n, Runnable end) {
+    if (!running || mode != ROAM || g != gen) return;
+    if (n == 0) { end.run(); return; }
+    int dx = (rnd.nextBoolean() ? 1 : -1) * (int) ((60 + rnd.nextInt(90)) * dens);
+    int x1 = Math.max(0, Math.min(sw - bigW, lp.x + dx));
+    int y1 = Math.max(0, Math.min(sh - size, lp.y + (int) ((rnd.nextInt(60) - 30) * dens)));
+    go(x1, y1, 650, (int) (70 * dens), () -> h.postDelayed(() -> hop(g, n - 1, end), 120));
   }
 
   void apply() {
     gen++;
     final int g = gen;
-    if (sleeping) go(0, (int) (28 * dens), 1200, () -> js("D.dir=1;D.pose='sleep'"));
-    else { js("D.pose='fly'"); fly(g); }
+    if (mode == HIDE) { dragon.setVisibility(View.GONE); return; }
+    dragon.setVisibility(View.VISIBLE);
+    if (mode == CORNER) { js("D.pose='float'"); go(0, (int) (28 * dens), 1200, 0, () -> js("D.dir=1;D.pose='sharp'")); }
+    else roam(g);
+  }
+
+  void speak() {
+    if (mode == HIDE || dragon == null) return;
+    String n = getSharedPreferences("d", 0).getString("nome", "amiga");
+    String[] p = {"%s, já faz 20 minutos de tela! Que tal descansar os olhos um pouquinho?", "Ei, %s! Levanta, estica as pernas e bebe uma água. Eu espero aqui!", "%s, o mundo lá fora também tem aventuras. Respira fundo!", "Já são 20 minutos, %s! O Tip está de olho em você, amiga.", "Hora de piscar, %s! Seus olhos agradecem.", "%s, que tal uma pausa? Eu afio a faca enquanto isso!"};
+    lp.width = bigW;
+    wm.updateViewLayout(dragon, lp);
+    js("D.say(" + org.json.JSONObject.quote(String.format(p[rnd.nextInt(p.length)], n)) + ")");
+    h.postDelayed(() -> { lp.width = size; js("D.say('')"); if (running) wm.updateViewLayout(dragon, lp); }, 7000);
+  }
+
+  void check() {
+    if (!running) return;
+    int m = mode();
+    if (m != mode) { mode = m; apply(); }
+    PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
+    long n = System.currentTimeMillis();
+    if (pm.isInteractive()) {
+      if (onSince == 0) { onSince = n; lastSay = n; }
+      else if (n - lastSay >= 20 * 60000L) { lastSay = n; speak(); }
+    } else onSince = 0;
   }
 
   final Runnable tick = new Runnable() {
-    public void run() {
-      if (!running) return;
-      boolean s = fg();
-      if (s != sleeping) { sleeping = s; apply(); }
-      h.postDelayed(this, 1000);
-    }
+    public void run() { if (!running) return; check(); h.postDelayed(this, 1000); }
   };
 
   @Override public void onDestroy() {
     running = false;
+    inst = null;
     if (anim != null) anim.cancel();
     h.removeCallbacksAndMessages(null);
     try { if (dragon != null) wm.removeView(dragon); } catch (Exception e) { }

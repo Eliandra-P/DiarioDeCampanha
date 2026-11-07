@@ -215,7 +215,7 @@
 
   <div class="avatar-container">
     <div class="speech-bubble" id="speech-bubble"></div>
-    <canvas class="avatar" id="avatar" width="240" height="180" style="width:120px;height:90px" onclick="interactWithAvatar()"></canvas>
+    <canvas class="avatar" id="avatar" width="192" height="192" style="width:110px;height:110px" onclick="interactWithAvatar()"></canvas>
   </div>
 
   <script>
@@ -370,19 +370,19 @@
   </script>
 <div class="modal" id="modal"><div class="mbox"><div id="mmsg" style="font-weight:bold;margin-bottom:10px"></div><input type="text" id="minp"><div class="mbtns"><button id="mno">Cancelar</button><button id="myes">OK</button></div></div></div>
 <div id="charts"><div class="cbar"><button onclick="closeCharts()">← Voltar</button><button id="bw" class="on" onclick="cm('w')">Semana</button><button id="bm" onclick="cm('m')">Mês</button></div><div id="cc"></div></div>
-<script src="dragon.js"></script>
+<script src="squirrel.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 const nome=()=>localStorage.getItem('nome')||'';
 function say(t){const b=$('speech-bubble');b.textContent=t;b.classList.add('show');clearTimeout(bubbleTimeout);bubbleTimeout=setTimeout(()=>b.classList.remove('show'),4500);}
 function interactWithAvatar(){const n=nome()||'amiga',now=Date.now();let m;
  if(now-(localStorage.getItem('lastAvatarReminder')||0)>=18e5){m=`${n}, minha amiga, não esqueça de registrar seus feitos e visões de hoje no pergaminho!`;localStorage.setItem('lastAvatarReminder',now);}
- else{const p=[`Ei, ${n}! Você é minha pessoa favorita do reino!`,`Já bebeu água hoje, ${n}? Dimi cuida de você! 💧`,`${n}, amiga, pode contar comigo sempre!`,`Isso faz cócegas, ${n}!`,`Que os deuses rolem um 20 natural para você, ${n}!`,`Tenho muito orgulho de você, ${n}!`];m=p[Math.floor(Math.random()*p.length)];}
- say(m);}
+ else{const p=[`Ei, ${n}! Você é minha pessoa favorita do reino!`,`Já bebeu água hoje, ${n}? o Tip cuida de você! 💧`,`${n}, amiga, pode contar comigo sempre!`,`Isso faz cócegas, ${n}!`,`Que os deuses rolem um 20 natural para você, ${n}!`,`Tenho muito orgulho de você, ${n}!`];m=p[Math.floor(Math.random()*p.length)];}
+ say(m);S.pose='jump';setTimeout(()=>S.pose='sharp',700);}
 function modal(msg,inp,ok,cb){$('mmsg').textContent=msg;const i=$('minp');i.style.display=inp?'block':'none';i.value=inp===true?'':(inp||'');$('myes').textContent=ok;$('modal').classList.add('show');$('mno').onclick=()=>$('modal').classList.remove('show');$('myes').onclick=()=>{$('modal').classList.remove('show');cb(i.value.trim());};}
 function menu(e){e.stopPropagation();$('menu').classList.toggle('show');}
 document.addEventListener('click',()=>$('menu').classList.remove('show'));
-function askName(){modal('Como devo te chamar, amiga?',nome()||true,'Salvar',v=>{if(v){localStorage.setItem('nome',v);say(`Prazer, ${v}! Agora somos amigos de aventura!`);}});}
+function askName(){modal('Como devo te chamar, amiga?',nome()||true,'Salvar',v=>{if(v){localStorage.setItem('nome',v);if(window.Android)Android.setName(v);say(`Prazer, ${v}! Agora somos amigos de aventura!`);}});}
 function showWater(){$('water-n').textContent=+localStorage.getItem('agua')||0;}
 function water(d){localStorage.setItem('agua',Math.max(0,(+localStorage.getItem('agua')||0)+d));showWater();}
 const _save=saveEntry;
@@ -419,7 +419,7 @@ function drawCharts(){const H=JSON.parse(localStorage.getItem('diarioCampanha'))
 let sx=null,sy=0;
 document.addEventListener('touchstart',e=>{sx=e.touches[0].clientX;sy=e.touches[0].clientY;},{passive:true});
 document.addEventListener('touchend',e=>{if(sx==null||/INPUT|TEXTAREA/.test(e.target.tagName))return;const dx=e.changedTouches[0].clientX-sx,dy=e.changedTouches[0].clientY-sy;if(Math.abs(dy)<60){if(dx<-80)openCharts();else if(dx>80)closeCharts();}sx=null;},{passive:true});
-Dragon($('avatar'));showWater();loadHistory();
+const S=Squirrel($('avatar'));showWater();loadHistory();if(window.Android&&nome())Android.setName(nome());
 setTimeout(()=>{if(nome())say(`Oi, ${nome()}! Que bom te ver, amiga!`);else askName();},900);
 </script>
 </body>

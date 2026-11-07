@@ -1,5 +1,5 @@
 function Squirrel(c){
- const x=c.getContext('2d'),im=new Image(),S={pose:'sharp',dir:1},FR={float:[0,6,5],jump:[6,1,1],sharp:[7,8,7]},N=192;
+ const x=c.getContext('2d'),im=new Image(),S={pose:'sharp',dir:1},FR={float:[0,6,5],jump:[6,1,1],sharp:[7,8,7]},N=256;
  im.src='squirrel.png';
  (function loop(ms){const t=ms/1000,f=FR[S.pose],k=f[0]+Math.floor(t*f[2])%f[1];
   x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,N,N);x.translate(N/2,N/2);

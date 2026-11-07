@@ -16,7 +16,11 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
+import android.app.usage.UsageEvents;
+import android.app.usage.UsageStatsManager;
 import android.view.Gravity;
+import android.view.MotionEvent;
+import android.webkit.WebView;
 import android.view.WindowManager;
 import android.view.animation.AccelerateDecelerateInterpolator;
 import android.widget.TextView;
@@ -24,7 +28,12 @@ import java.util.Random;
 
 public class DragonService extends Service {
   WindowManager wm;
-  TextView dragon;
+  WebView dragon;
+  boolean sleeping;
+  int gen;
+  String cur;
+  long since = System.currentTimeMillis();
+  float dens;
   WindowManager.LayoutParams lp;
   ValueAnimator anim;
   final Handler h = new Handler(Looper.getMainLooper());
@@ -57,18 +66,43 @@ public class DragonService extends Service {
     else startForeground(1, n);
   }
 
+  static final java.util.List<String> BR = java.util.Arrays.asList("com.android.chrome", "org.mozilla.firefox", "org.mozilla.firefox_beta", "com.sec.android.app.sbrowser", "com.opera.browser", "com.opera.mini.native", "com.microsoft.emmx", "com.brave.browser", "com.duckduckgo.mobile.android", "com.google.android.apps.chrome", "com.kiwibrowser.browser", "com.vivaldi.browser", "com.mi.globalbrowser", "com.android.browser");
+
+  void js(String c) { if (dragon != null) dragon.evaluateJavascript(c, null); }
+
+  boolean fg() {
+    if (MainActivity.visible) return true;
+    try {
+      UsageStatsManager u = (UsageStatsManager) getSystemService(USAGE_STATS_SERVICE);
+      long n = System.currentTimeMillis();
+      UsageEvents e = u.queryEvents(since, n);
+      UsageEvents.Event ev = new UsageEvents.Event();
+      while (e.hasNextEvent()) {
+        e.getNextEvent(ev);
+        if (ev.getEventType() == UsageEvents.Event.ACTIVITY_RESUMED) cur = ev.getPackageName();
+        else if (ev.getEventType() == UsageEvents.Event.ACTIVITY_PAUSED && ev.getPackageName().equals(cur)) cur = null;
+      }
+      since = n;
+    } catch (Exception ex) { }
+    return cur != null && BR.contains(cur);
+  }
+
   void spawn() {
-    float d = getResources().getDisplayMetrics().density;
+    dens = getResources().getDisplayMetrics().density;
     sw = getResources().getDisplayMetrics().widthPixels;
     sh = getResources().getDisplayMetrics().heightPixels;
-    size = (int) (72 * d);
+    size = (int) (120 * dens);
     wm = (WindowManager) getSystemService(WINDOW_SERVICE);
-    dragon = new TextView(this);
-    dragon.setText("🐉");
-    dragon.setTextSize(48);
-    dragon.setShadowLayer(8, 0, 4, Color.BLACK);
-    dragon.setOnClickListener(v -> startActivity(new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)));
-    lp = new WindowManager.LayoutParams(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
+    dragon = new WebView(this);
+    dragon.getSettings().setJavaScriptEnabled(true);
+    dragon.setBackgroundColor(Color.TRANSPARENT);
+    dragon.setVerticalScrollBarEnabled(false);
+    dragon.loadUrl("file:///android_asset/dragon.html");
+    dragon.setOnTouchListener((v, ev) -> {
+      if (ev.getAction() == MotionEvent.ACTION_UP) startActivity(new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+      return true;
+    });
+    lp = new WindowManager.LayoutParams(size, (int) (90 * dens),
       WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
       WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
       PixelFormat.TRANSLUCENT);
@@ -76,31 +110,51 @@ public class DragonService extends Service {
     lp.x = sw / 2;
     lp.y = sh / 2;
     wm.addView(dragon, lp);
-    fly();
+    sleeping = fg();
+    apply();
+    h.postDelayed(tick, 1000);
   }
 
-  void fly() {
-    if (!running) return;
+  void go(int x1, int y1, long dur, Runnable end) {
+    if (anim != null) { anim.removeAllListeners(); anim.cancel(); }
     final int x0 = lp.x, y0 = lp.y;
-    final int x1 = rnd.nextInt(Math.max(1, sw - size));
-    final int y1 = (int) (sh * 0.1) + rnd.nextInt((int) (sh * 0.7));
+    js("D.dir=" + (x1 < x0 ? -1 : 1));
     anim = ValueAnimator.ofFloat(0f, 1f);
-    anim.setDuration(3000 + rnd.nextInt(4000));
+    anim.setDuration(dur);
     anim.setInterpolator(new AccelerateDecelerateInterpolator());
     anim.addUpdateListener(a -> {
-      if (!running) return;
       float t = (float) a.getAnimatedValue();
-      double wave = Math.sin(t * Math.PI * 10);
       lp.x = (int) (x0 + (x1 - x0) * t);
-      lp.y = (int) (y0 + (y1 - y0) * t + wave * 18);
-      dragon.setRotation((float) (wave * 8));
-      wm.updateViewLayout(dragon, lp);
+      lp.y = (int) (y0 + (y1 - y0) * t);
+      if (running) wm.updateViewLayout(dragon, lp);
     });
     anim.addListener(new AnimatorListenerAdapter() {
-      @Override public void onAnimationEnd(Animator a) { h.postDelayed(() -> fly(), 500 + rnd.nextInt(2000)); }
+      @Override public void onAnimationEnd(Animator a) { if (end != null) end.run(); }
     });
     anim.start();
   }
+
+  void fly(int g) {
+    if (!running || sleeping || g != gen) return;
+    go(rnd.nextInt(Math.max(1, sw - size)), (int) (sh * 0.1) + rnd.nextInt((int) (sh * 0.7)), 3500 + rnd.nextInt(4000),
+      () -> h.postDelayed(() -> fly(g), 300 + rnd.nextInt(1500)));
+  }
+
+  void apply() {
+    gen++;
+    final int g = gen;
+    if (sleeping) go(0, (int) (28 * dens), 1200, () -> js("D.dir=1;D.pose='sleep'"));
+    else { js("D.pose='fly'"); fly(g); }
+  }
+
+  final Runnable tick = new Runnable() {
+    public void run() {
+      if (!running) return;
+      boolean s = fg();
+      if (s != sleeping) { sleeping = s; apply(); }
+      h.postDelayed(this, 1000);
+    }
+  };
 
   @Override public void onDestroy() {
     running = false;

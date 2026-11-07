@@ -3,6 +3,7 @@ package com.diario.campanha;
 import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.AppOpsManager;
 import android.content.ContentValues;
 import android.content.Intent;
 import android.net.Uri;
@@ -20,7 +21,7 @@ import android.widget.Toast;
 import java.io.OutputStream;
 
 public class MainActivity extends Activity {
-  static boolean askedOverlay = false;
+  static boolean askedOverlay = false, askedUsage = false, visible = false;
   WebView web;
 
   @Override protected void onCreate(Bundle b) {
@@ -61,10 +62,16 @@ public class MainActivity extends Activity {
       requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1);
   }
 
+  @Override protected void onPause() { visible = false; super.onPause(); }
+
   @Override protected void onResume() {
     super.onResume();
+    visible = true;
     if (Settings.canDrawOverlays(this)) {
       startForegroundService(new Intent(this, DragonService.class));
+      AppOpsManager ao = (AppOpsManager) getSystemService(APP_OPS_SERVICE);
+      boolean ok = ao.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, android.os.Process.myUid(), getPackageName()) == AppOpsManager.MODE_ALLOWED;
+      if (!ok && !askedUsage) { askedUsage = true; startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)); }
     } else if (!askedOverlay) {
       askedOverlay = true;
       startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName())));

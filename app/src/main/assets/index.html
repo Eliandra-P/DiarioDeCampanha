@@ -148,11 +148,20 @@
       50% { transform: translateY(-8px); }
       100% { transform: translateY(0px); }
     }
+  .top{position:relative}.kebab{position:absolute;right:0;top:50%;transform:translateY(-50%);background:none;border:none;color:#d4af37;font-size:30px;cursor:pointer;padding:4px 10px}
+    .menu{display:none;position:absolute;right:0;top:100%;background:#f4ecd8;color:#3e2723;border:2px solid #8d6e63;border-radius:8px;box-shadow:0 6px 12px rgba(0,0,0,.5);z-index:1500;overflow:hidden}.menu.show{display:block}.menu div{padding:12px 16px;font-weight:bold;cursor:pointer;white-space:nowrap}.menu div+div{border-top:1px solid #bcaaa4}
+    .water{display:flex;align-items:center;justify-content:center;gap:14px;margin-bottom:15px}.water button{width:44px;height:44px;border-radius:50%;border:2px solid #8d6e63;background:#e7dac3;font-size:24px;font-weight:bold;color:#3e2723;cursor:pointer}.water span{font-size:24px;font-weight:bold}
+    .history-item{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+    .modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:3000;align-items:center;justify-content:center}.modal.show{display:flex}.mbox{background:#f4ecd8;color:#3e2723;border:4px double #8d6e63;border-radius:8px;padding:20px;width:80%;max-width:340px}.mbtns{display:flex;gap:10px;margin-top:14px}.mbtns button{flex:1;padding:12px;border-radius:6px;border:2px solid #3e2723;font-weight:bold;font-family:Georgia,serif;background:#5d4037;color:#f4ecd8}.mbtns button#mno{background:#e7dac3;color:#3e2723}
+    #charts{position:fixed;inset:0;background:#2b2118;z-index:2000;overflow-y:auto;transform:translateX(100%);transition:.3s;padding:20px;box-sizing:border-box}#charts.show{transform:none}
+    .cbar{display:flex;gap:8px;justify-content:center;margin-bottom:14px}.cbar button{padding:8px 14px;border:2px solid #8d6e63;border-radius:6px;background:#e7dac3;font-family:Georgia,serif;font-weight:bold;color:#3e2723}.cbar button.on{background:#5d4037;color:#f4ecd8}
+    .avatar{animation:none!important}
   </style>
 </head>
 <body>
 
-  <h2>Diário de Campanha</h2>
+  <div class="top"><h2>Diário de Campanha</h2><button class="kebab" onclick="menu(event)">⋮</button>
+    <div class="menu" id="menu"><div onclick="openCharts()">📊 Gráficos</div><div onclick="askName()">👤 Meu nome</div><div onclick="exportCSV()">📜 Exportar tabela (CSV)</div></div></div>
   
   <div class="card">
     <div class="section-title">Moral da Aventureira</div>
@@ -163,6 +172,9 @@
       <button class="mood-btn" onclick="setMood('Firme ⚔️', this)" title="Firme"><span class="mood-icon">⚔️</span><span class="mood-label">Firme</span></button>
       <button class="mood-btn" onclick="setMood('Heroica 👑', this)" title="Heroica"><span class="mood-icon">👑</span><span class="mood-label">Heroica</span></button>
     </div>
+
+    <div class="section-title">Cantil de Água 💧</div>
+    <div class="water"><button onclick="water(-1)">−</button><span id="water-n">0</span><span style="font-size:14px">garrafas</span><button onclick="water(1)">+</button></div>
 
     <div class="toggles">
       <button class="toggle-btn" id="btn-exercise" onclick="toggle('exercise')">⚔️ Treinamento</button>
@@ -197,14 +209,13 @@
     <textarea id="random-comments" placeholder="Sussurros da Taverna (Comentários aleatórios)"></textarea>
     
     <button class="btn-action save" onclick="saveEntry()">Gravar no Pergaminho</button>
-    <button class="btn-action export" onclick="exportCSV()">📜 Exportar Tabela Excel (CSV)</button>
   </div>
 
   <div id="history"></div>
 
   <div class="avatar-container">
     <div class="speech-bubble" id="speech-bubble"></div>
-    <div class="avatar" id="avatar" onclick="interactWithAvatar()">🐉</div>
+    <canvas class="avatar" id="avatar" width="240" height="180" style="width:120px;height:90px" onclick="interactWithAvatar()"></canvas>
   </div>
 
   <script>
@@ -310,7 +321,7 @@
         return;
       }
       
-      let csvContent = "Data;Moral;Treinamento;Tipo de Treino;Duracao (min);Pocao;Visoes do Descanso Longo (Sonhos);Feitos Heroicos;Sussurros da Taverna\n";
+      let csvContent = "Data;Moral;Treinamento;Tipo de Treino;Duracao (min);Pocao;Visoes do Descanso Longo (Sonhos);Feitos Heroicos;Sussurros da Taverna;Garrafas de Agua\n";
       
       history.forEach(row => {
         const date = row.date;
@@ -324,7 +335,7 @@
         const notes = `"${(row.notes || "").replace(/"/g, '""')}"`;
         const random = `"${(row.randomComments || "").replace(/"/g, '""')}"`;
         
-        csvContent += `${date};${mood};${ex};${exType};${exDur};${meds};${dreams};${notes};${random}\n`;
+        csvContent += `${date};${mood};${ex};${exType};${exDur};${meds};${dreams};${notes};${random};${row.water||0}\n`;
       });
       
       if (window.Android) { Android.saveCsv("Registros_Diario_Campanha.csv", csvContent); return; }
@@ -357,5 +368,59 @@
 
     loadHistory();
   </script>
+<div class="modal" id="modal"><div class="mbox"><div id="mmsg" style="font-weight:bold;margin-bottom:10px"></div><input type="text" id="minp"><div class="mbtns"><button id="mno">Cancelar</button><button id="myes">OK</button></div></div></div>
+<div id="charts"><div class="cbar"><button onclick="closeCharts()">← Voltar</button><button id="bw" class="on" onclick="cm('w')">Semana</button><button id="bm" onclick="cm('m')">Mês</button></div><div id="cc"></div></div>
+<script src="dragon.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const nome=()=>localStorage.getItem('nome')||'';
+function say(t){const b=$('speech-bubble');b.textContent=t;b.classList.add('show');clearTimeout(bubbleTimeout);bubbleTimeout=setTimeout(()=>b.classList.remove('show'),4500);}
+function interactWithAvatar(){const n=nome()||'amiga',now=Date.now();let m;
+ if(now-(localStorage.getItem('lastAvatarReminder')||0)>=18e5){m=`${n}, minha amiga, não esqueça de registrar seus feitos e visões de hoje no pergaminho!`;localStorage.setItem('lastAvatarReminder',now);}
+ else{const p=[`Ei, ${n}! Você é minha pessoa favorita do reino!`,`Já bebeu água hoje, ${n}? Dimi cuida de você! 💧`,`${n}, amiga, pode contar comigo sempre!`,`Isso faz cócegas, ${n}!`,`Que os deuses rolem um 20 natural para você, ${n}!`,`Tenho muito orgulho de você, ${n}!`];m=p[Math.floor(Math.random()*p.length)];}
+ say(m);}
+function modal(msg,inp,ok,cb){$('mmsg').textContent=msg;const i=$('minp');i.style.display=inp?'block':'none';i.value=inp===true?'':(inp||'');$('myes').textContent=ok;$('modal').classList.add('show');$('mno').onclick=()=>$('modal').classList.remove('show');$('myes').onclick=()=>{$('modal').classList.remove('show');cb(i.value.trim());};}
+function menu(e){e.stopPropagation();$('menu').classList.toggle('show');}
+document.addEventListener('click',()=>$('menu').classList.remove('show'));
+function askName(){modal('Como devo te chamar, amiga?',nome()||true,'Salvar',v=>{if(v){localStorage.setItem('nome',v);say(`Prazer, ${v}! Agora somos amigos de aventura!`);}});}
+function showWater(){$('water-n').textContent=+localStorage.getItem('agua')||0;}
+function water(d){localStorage.setItem('agua',Math.max(0,(+localStorage.getItem('agua')||0)+d));showWater();}
+const _save=saveEntry;
+saveEntry=function(){const g=()=>JSON.parse(localStorage.getItem('diarioCampanha'))||[],n0=g().length;_save();const H=g();if(H.length>n0){H[0].water=+localStorage.getItem('agua')||0;localStorage.setItem('diarioCampanha',JSON.stringify(H));localStorage.removeItem('agua');showWater();loadHistory();}};
+loadHistory=function(){const H=JSON.parse(localStorage.getItem('diarioCampanha'))||[];
+ $('history').innerHTML=H.map((item,i)=>`<div class="history-item" data-i="${i}"><div class="history-date">📅 Data da Sessão: ${item.date}</div><div class="history-stats"><strong>Moral:</strong> ${item.mood} <br><strong>Poção:</strong> ${item.meds?'Tomada 🧪':'Esquecida ❌'} <br><strong>Água:</strong> ${item.water||0} 💧 <br><strong>Treinamento:</strong> ${item.exercise?`Sim ⚔️ (${item.exerciseType||'Sem tipo'}, ${item.exerciseDuration||'?'} min)`:'Descanso 🏕️'}</div>${item.dreamLog?`<div class="history-text history-dream"><strong>Visões Místicas (Sonhos):</strong> <em>${item.dreamLog}</em></div>`:''}${item.notes?`<div class="history-text"><strong>Feitos:</strong> <em>${item.notes}</em></div>`:''}${item.randomComments?`<div class="history-text"><strong>Sussurros:</strong> <em>${item.randomComments}</em></div>`:''}</div>`).join('');};
+let lpt=null;const hs=$('history');
+hs.addEventListener('pointerdown',e=>{const it=e.target.closest('.history-item');if(!it)return;lpt=setTimeout(()=>{modal('Excluir este registro do pergaminho?',false,'Excluir',()=>{const H=JSON.parse(localStorage.getItem('diarioCampanha'))||[];H.splice(+it.dataset.i,1);localStorage.setItem('diarioCampanha',JSON.stringify(H));loadHistory();});},700);});
+['pointerup','pointerleave','pointercancel'].forEach(t=>hs.addEventListener(t,()=>clearTimeout(lpt)));
+hs.addEventListener('contextmenu',e=>e.preventDefault());
+const MO=['Derrotada','Exausta','Neutra','Firme','Heroica'],DS=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'],MS=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+let cmode='w';
+function cm(m){cmode=m;$('bw').classList.toggle('on',m=='w');$('bm').classList.toggle('on',m=='m');drawCharts();}
+function openCharts(){$('charts').classList.add('show');drawCharts();}
+function closeCharts(){$('charts').classList.remove('show');}
+function plot(t,xl,yl,pts,kind){const W=330,H=210,L=70,B=28,T=12,pw=W-L-8,ph=H-B-T,ny=Math.max(1,yl.length-1),X=i=>L+(i+.5)*pw/xl.length,Y=j=>H-B-j*ph/ny;
+ let s=`<div class="card"><div class="section-title" style="margin-top:0">${t}</div><svg viewBox="0 0 ${W} ${H}" width="100%" style="font:9px Georgia,serif;fill:#3e2723">`;
+ yl.forEach((l,j)=>s+=`<line x1="${L}" x2="${W-8}" y1="${Y(j)}" y2="${Y(j)}" stroke="#d7ccc8"/><text x="${L-5}" y="${Y(j)+3}" text-anchor="end">${String(l).slice(0,13)}</text>`);
+ xl.forEach((l,i)=>s+=`<text x="${X(i)}" y="${H-10}" text-anchor="middle">${l}</text>`);
+ if(!pts.length)s+=`<text x="${W/2}" y="${H/2}" text-anchor="middle" style="fill:#8d6e63">sem dados no período</text>`;
+ if(kind=='line'&&pts.length>1)s+=`<polyline fill="none" stroke="#5d4037" stroke-width="2" points="${pts.map(p=>X(p.x)+','+Y(p.y)).join(' ')}"/>`;
+ pts.forEach(p=>{if(kind=='bar')s+=`<rect x="${X(p.x)-9}" y="${Y(p.y)}" width="18" height="${H-B-Y(p.y)}" fill="#388e3c"/><text x="${X(p.x)}" y="${Y(p.y)-3}" text-anchor="middle">${p.t}</text>`;else s+=`<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="${kind=='dot'?8:4}" fill="${kind=='dot'?'#388e3c':'#5d4037'}"/>`+(kind=='dot'&&p.t?`<text x="${X(p.x)}" y="${Y(p.y)+3}" text-anchor="middle" style="fill:#fff">${p.t}</text>`:'');});
+ return s+'</svg></div>';}
+function drawCharts(){const H=JSON.parse(localStorage.getItem('diarioCampanha'))||[],n=new Date(),w=cmode=='w',B=[];
+ for(let i=w?6:5;i>=0;i--){const d=w?new Date(n.getFullYear(),n.getMonth(),n.getDate()-i):new Date(n.getFullYear(),n.getMonth()-i,1);B.push({k:w?d.toDateString():d.getFullYear()+'-'+d.getMonth(),l:w?DS[d.getDay()]+' '+d.getDate():MS[d.getMonth()]+'/'+String(d.getFullYear()).slice(2),e:[]});}
+ H.forEach(r=>{const m=(r.date||'').match(/(\d+)\/(\d+)\/(\d+)/);if(!m)return;const k=w?new Date(+m[3],m[2]-1,+m[1]).toDateString():m[3]+'-'+(m[2]-1),b=B.find(b=>b.k==k);if(b)b.e.push(r);});
+ const xl=B.map(b=>b.l),mood=[],mins=[],cnt={};
+ B.forEach((b,i)=>{const s=b.e.map(r=>MO.indexOf((r.mood||'').split(' ')[0])).filter(v=>v>=0);if(s.length)mood.push({x:i,y:s.reduce((a,c)=>a+c,0)/s.length});
+  const t=b.e.reduce((a,r)=>a+(+r.exerciseDuration||0),0);if(t)mins.push({x:i,y:t,t:t});
+  b.e.forEach(r=>{if(r.exercise){const ty=(r.exerciseType||'Sem tipo').trim();cnt[ty]=cnt[ty]||{};cnt[ty][i]=(cnt[ty][i]||0)+1;}});});
+ const ty=Object.keys(cnt).slice(0,8),dots=[];ty.forEach((k,j)=>Object.keys(cnt[k]).forEach(i=>dots.push({x:+i,y:j,t:cnt[k][i]>1?cnt[k][i]:''})));
+ const mx=Math.max(0,...mins.map(p=>p.y)),st=Math.max(15,Math.ceil(mx/4/15)*15);mins.forEach(p=>p.y/=st);
+ $('cc').innerHTML=plot('Humor',xl,MO,mood,'line')+plot('Exercícios praticados',xl,ty,dots,'dot')+plot('Tempo de exercício (min)',xl,[0,1,2,3,4].map(i=>i*st),mins,'bar');}
+let sx=null,sy=0;
+document.addEventListener('touchstart',e=>{sx=e.touches[0].clientX;sy=e.touches[0].clientY;},{passive:true});
+document.addEventListener('touchend',e=>{if(sx==null||/INPUT|TEXTAREA/.test(e.target.tagName))return;const dx=e.changedTouches[0].clientX-sx,dy=e.changedTouches[0].clientY-sy;if(Math.abs(dy)<60){if(dx<-80)openCharts();else if(dx>80)closeCharts();}sx=null;},{passive:true});
+Dragon($('avatar'));showWater();loadHistory();
+setTimeout(()=>{if(nome())say(`Oi, ${nome()}! Que bom te ver, amiga!`);else askName();},900);
+</script>
 </body>
 </html>

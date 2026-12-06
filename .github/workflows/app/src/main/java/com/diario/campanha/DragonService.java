@@ -99,8 +99,8 @@ public class DragonService extends Service {
     dens = getResources().getDisplayMetrics().density;
     sw = getResources().getDisplayMetrics().widthPixels;
     sh = getResources().getDisplayMetrics().heightPixels;
-    size = (int) (130 * dens);
-    bigW = (int) (260 * dens);
+    size = (int) (140 * dens);
+    bigW = (int) (270 * dens);
     wm = (WindowManager) getSystemService(WINDOW_SERVICE);
     dragon = new WebView(this);
     dragon.getSettings().setJavaScriptEnabled(true);
